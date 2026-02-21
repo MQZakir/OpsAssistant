@@ -1,0 +1,557 @@
+============================================================
+ Ops Assistant — Sample Questions & Outputs
+============================================================
+
+==============================================================
+Q: List all zones
+
+────────────────────────────────────────────────────────────
+📝 SQL:
+    SELECT name, floor, building, capacity, zone_type FROM zones ORDER BY floor, name;
+
+────────────────────────────────────────────────────────────
+💬 Answer:
+Found 12 zones:
+
++-----------------+-------+----------+----------+-----------+
+| Zone            | Floor | Building | Capacity | Type      |
++-----------------+-------+----------+----------+-----------+
+| Cafeteria       | 1     | HQ       | 80       | common    |
+| Lobby           | 1     | HQ       | 50       | lobby     |
+| Reception       | 1     | HQ       | 10       | common    |
+| Warehouse A     | 1     | HQ       | 100      | warehouse |
+| Meeting Room 1  | 2     | HQ       | 8        | meeting   |
+| Meeting Room 2  | 2     | HQ       | 8        | meeting   |
+| Open Office A   | 2     | HQ       | 40       | office    |
+| Open Office B   | 2     | HQ       | 40       | office    |
+| Executive Suite | 3     | HQ       | 15       | office    |
+| Meeting Room 3  | 3     | HQ       | 20       | meeting   |
+| Server Room     | 3     | HQ       | 4        | office    |
+| Gym             | 4     | HQ       | 30       | common    |
++-----------------+-------+----------+----------+-----------+
+
+
+==============================================================
+Q: List all people
+
+────────────────────────────────────────────────────────────
+📝 SQL:
+    SELECT name, entity_type, department, tag_id FROM entities ORDER BY entity_type, name;
+
+────────────────────────────────────────────────────────────
+💬 Answer:
+Tracking 15 entities:
+
++---------------+--------+-------------+--------+
+| Name          | Type   | Department  | Tag ID |
++---------------+--------+-------------+--------+
+| AED-Unit-1    | asset  | Facilities  | A-002  |
+| Camera-Kit-1  | asset  | Marketing   | A-003  |
+| Laptop-Cart-1 | asset  | IT          | A-001  |
+| Alice Chen    | person | Engineering | T-001  |
+| Bob Martinez  | person | Engineering | T-002  |
+| Carol White   | person | Engineering | T-003  |
+| David Kim     | person | HR          | T-004  |
+| Eva Patel     | person | HR          | T-005  |
+| Frank Nguyen  | person | Facilities  | T-006  |
+| Grace Lee     | person | Sales       | T-007  |
+| Henry Brooks  | person | Sales       | T-008  |
+| Iris Johnson  | person | Executive   | T-009  |
+| Jack Thompson | person | IT          | T-010  |
+| Karen Adams   | person | Engineering | T-011  |
+| Leo Scott     | person | Security    | T-012  |
++---------------+--------+-------------+--------+
+
+
+==============================================================
+Q: What is the current occupancy?
+
+────────────────────────────────────────────────────────────
+📝 SQL:
+    SELECT z.name AS zone, z.floor, z.capacity,
+           COUNT(DISTINCT ze.entity_id) AS current_count,
+           GROUP_CONCAT(e.name, ', ') AS people
+    FROM zone_events ze
+    JOIN entities e ON e.entity_id = ze.entity_id
+    JOIN zones z ON z.zone_id = ze.zone_id
+    WHERE ze.exited_at IS NULL
+      AND e.entity_type = 'person'
+  
+    GROUP BY z.name, z.floor, z.capacity
+    ORDER BY current_count DESC;
+
+────────────────────────────────────────────────────────────
+💬 Answer:
+🏢 Current occupancy: **12 person(s)** across 6 zone(s).
+
++----------------+-------+----------+---------------+---------------------------------------+
+| Zone           | Floor | Capacity | Current Count | People                                |
++----------------+-------+----------+---------------+---------------------------------------+
+| Meeting Room 3 | 3     | 20       | 3             | Bob Martinez, David Kim, Henry Brooks |
+| Open Office B  | 2     | 40       | 3             | Carol White, Grace Lee, Karen Adams   |
+| Cafeteria      | 1     | 80       | 2             | Alice Chen, Eva Patel                 |
+| Meeting Room 2 | 2     | 8        | 2             | Frank Nguyen, Iris Johnson            |
+| Lobby          | 1     | 50       | 1             | Jack Thompson                         |
+| Open Office A  | 2     | 40       | 1             | Leo Scott                             |
++----------------+-------+----------+---------------+---------------------------------------+
+
+
+==============================================================
+Q: Who was in the lobby today?
+
+────────────────────────────────────────────────────────────
+📝 SQL:
+    SELECT DISTINCT e.name, e.department, z.name AS zone, ze.entered_at, ze.exited_at
+    FROM zone_events ze
+    JOIN entities e ON e.entity_id = ze.entity_id
+    JOIN zones z ON z.zone_id = ze.zone_id
+    WHERE e.entity_type = 'person'
+      AND z.name = 'Lobby'
+      AND ze.entered_at BETWEEN '2026-02-21 00:00:00' AND '2026-02-21 12:18:03'
+    ORDER BY ze.entered_at DESC;
+
+────────────────────────────────────────────────────────────
+💬 Answer:
+👥 Found 5 unique person(s) in 8 event record(s):
+Alice Chen, David Kim, Frank Nguyen, Iris Johnson, Jack Thompson
+
++---------------+-------------+-------+--------------+--------------+
+| Name          | Department  | Zone  | Entered      | Exited       |
++---------------+-------------+-------+--------------+--------------+
+| Alice Chen    | Engineering | Lobby | Feb 21 11:40 | Feb 21 11:57 |
+| Jack Thompson | IT          | Lobby | Feb 21 11:29 | —            |
+| Alice Chen    | Engineering | Lobby | Feb 21 10:08 | Feb 21 11:38 |
+| Frank Nguyen  | Facilities  | Lobby | Feb 21 09:45 | Feb 21 11:15 |
+| Frank Nguyen  | Facilities  | Lobby | Feb 21 09:22 | Feb 21 09:40 |
+| David Kim     | HR          | Lobby | Feb 21 09:09 | Feb 21 10:24 |
+| Iris Johnson  | Executive   | Lobby | Feb 21 08:17 | Feb 21 09:21 |
+| Alice Chen    | Engineering | Lobby | Feb 21 08:06 | Feb 21 09:08 |
++---------------+-------------+-------+--------------+--------------+
+
+
+==============================================================
+Q: Who is currently in Meeting Room 3?
+
+────────────────────────────────────────────────────────────
+📝 SQL:
+    SELECT z.name AS zone, z.floor, z.capacity,
+           COUNT(DISTINCT ze.entity_id) AS current_count,
+           GROUP_CONCAT(e.name, ', ') AS people
+    FROM zone_events ze
+    JOIN entities e ON e.entity_id = ze.entity_id
+    JOIN zones z ON z.zone_id = ze.zone_id
+    WHERE ze.exited_at IS NULL
+      AND e.entity_type = 'person'
+      AND z.name = 'Meeting Room 3'
+    GROUP BY z.name, z.floor, z.capacity
+    ORDER BY current_count DESC;
+
+────────────────────────────────────────────────────────────
+💬 Answer:
+🏢 Current occupancy: **3 person(s)** across 1 zone(s).
+
++----------------+-------+----------+---------------+---------------------------------------+
+| Zone           | Floor | Capacity | Current Count | People                                |
++----------------+-------+----------+---------------+---------------------------------------+
+| Meeting Room 3 | 3     | 20       | 3             | Bob Martinez, David Kim, Henry Brooks |
++----------------+-------+----------+---------------+---------------------------------------+
+
+
+==============================================================
+Q: Where is Alice Chen?
+
+────────────────────────────────────────────────────────────
+📝 SQL:
+    SELECT z.name AS zone, z.floor, ze.entered_at, ze.exited_at
+    FROM zone_events ze
+    JOIN entities e ON e.entity_id = ze.entity_id
+    JOIN zones z ON z.zone_id = ze.zone_id
+    WHERE e.name = 'Alice Chen'
+      AND ze.exited_at IS NULL
+    ORDER BY ze.entered_at DESC
+    LIMIT 1;
+
+────────────────────────────────────────────────────────────
+💬 Answer:
+📍 Currently in **Cafeteria** (Floor 1) since Feb 21 11:58.
+
+
+==============================================================
+Q: Show me the movement of Grace Lee today
+
+────────────────────────────────────────────────────────────
+📝 SQL:
+    SELECT z.name AS zone, z.floor, ze.entered_at, ze.exited_at,
+           ROUND(COALESCE(ze.dwell_secs,0)/60.0,1) AS dwell_minutes
+    FROM zone_events ze
+    JOIN entities e ON e.entity_id = ze.entity_id
+    JOIN zones z ON z.zone_id = ze.zone_id
+    WHERE e.name = 'Grace Lee'
+    AND ze.entered_at BETWEEN '2026-02-21 00:00:00' AND '2026-02-21 12:18:03'
+    ORDER BY ze.entered_at;
+
+────────────────────────────────────────────────────────────
+💬 Answer:
+🗺️  Movement trace (6 stops):
+
++----------------+-------+--------------+--------------+----------+
+| Zone           | Floor | Entered      | Exited       | Dwell    |
++----------------+-------+--------------+--------------+----------+
+| Meeting Room 1 | 2     | Feb 21 08:04 | Feb 21 08:41 | 37.0 min |
+| Meeting Room 2 | 2     | Feb 21 08:46 | Feb 21 09:08 | 22.0 min |
+| Meeting Room 2 | 2     | Feb 21 09:13 | Feb 21 10:02 | 49.0 min |
+| Open Office B  | 2     | Feb 21 10:07 | Feb 21 11:27 | 80.0 min |
+| Open Office A  | 2     | Feb 21 11:28 | Feb 21 12:03 | 35.0 min |
+| Open Office B  | 2     | Feb 21 12:08 | —            | 0.0 min  |
++----------------+-------+--------------+--------------+----------+
+
+
+==============================================================
+Q: How long did Henry Brooks spend in Meeting Room 3 today?
+
+────────────────────────────────────────────────────────────
+📝 SQL:
+    SELECT e.name, z.name AS zone,
+           SUM(COALESCE(ze.dwell_secs,0)) AS total_dwell_secs,
+           ROUND(SUM(COALESCE(ze.dwell_secs,0)) / 60.0, 1) AS total_dwell_minutes,
+           COUNT(*) AS visit_count
+    FROM zone_events ze
+    JOIN entities e ON e.entity_id = ze.entity_id
+    JOIN zones z ON z.zone_id = ze.zone_id
+    WHERE e.name = 'Henry Brooks' AND z.name = 'Meeting Room 3' AND ze.entered_at BETWEEN '2026-02-21 00:00:00' AND '2026-02-21 12:18:03'
+    GROUP BY e.name, z.name
+    ORDER BY total_dwell_secs DESC;
+
+────────────────────────────────────────────────────────────
+💬 Answer:
+⏱️  Dwell summary (1 person-zone combination(s)).
+Highest: **Henry Brooks** in **Meeting Room 3** — 43m over 2 visit(s).
+
++--------------+----------------+-------------+-------------+--------+
+| Person       | Zone           | Total Dwell | Dwell (min) | Visits |
++--------------+----------------+-------------+-------------+--------+
+| Henry Brooks | Meeting Room 3 | 43m         | 43.0 min    | 2      |
++--------------+----------------+-------------+-------------+--------+
+
+
+==============================================================
+Q: How busy was Meeting Room 1 today?
+
+────────────────────────────────────────────────────────────
+📝 SQL:
+    SELECT z.name AS zone, z.floor,
+           COUNT(DISTINCT ze.entity_id) AS unique_visitors,
+           COUNT(*) AS total_visits,
+           ROUND(AVG(COALESCE(ze.dwell_secs,0))/60.0,1) AS avg_dwell_minutes
+    FROM zone_events ze
+    JOIN zones z ON z.zone_id = ze.zone_id
+    WHERE 1=1 AND z.name = 'Meeting Room 1' AND ze.entered_at BETWEEN '2026-02-21 00:00:00' AND '2026-02-21 12:18:03'
+    GROUP BY z.name, z.floor
+    ORDER BY unique_visitors DESC;
+
+────────────────────────────────────────────────────────────
+💬 Answer:
+📊 Zone traffic (1 zone(s) with data).
+Busiest: **Meeting Room 1** (Floor 2) with 9 unique visitor(s).
+
++----------------+-------+-----------------+--------------+-----------+
+| Zone           | Floor | Unique Visitors | Total Visits | Avg Dwell |
++----------------+-------+-----------------+--------------+-----------+
+| Meeting Room 1 | 2     | 9               | 11           | 43.8 min  |
++----------------+-------+-----------------+--------------+-----------+
+
+
+==============================================================
+Q: Show floor-jump anomalies
+
+────────────────────────────────────────────────────────────
+📝 SQL:
+    SELECT e.name, z.name AS zone, z.floor AS zone_floor,
+           p.floor_detected, p.ts, p.rssi, p.reader_id
+    FROM pings p
+    JOIN entities e ON e.entity_id = p.entity_id
+    JOIN zones z ON z.zone_id = p.zone_id
+    WHERE p.floor_detected != z.floor
+
+    ORDER BY p.ts DESC
+    LIMIT 100;
+
+────────────────────────────────────────────────────────────
+💬 Answer:
+⚠️  Found 100 floor-jump anomaly ping(s) (reader reported a floor different from the zone's floor):
+
++---------------+----------------+------------+----------------+--------------+------+--------+
+| Person        | Zone           | Zone Floor | Detected Floor | Timestamp    | RSSI | Reader |
++---------------+----------------+------------+----------------+--------------+------+--------+
+| Grace Lee     | Open Office B  | 2          | 4              | Feb 21 12:15 | -45  | RDR-04 |
+| Eva Patel     | Cafeteria      | 1          | 2              | Feb 21 12:14 | -55  | RDR-11 |
+| Grace Lee     | Open Office B  | 2          | 4              | Feb 21 12:14 | -47  | RDR-04 |
+| Laptop-Cart-1 | Meeting Room 3 | 3          | 2              | Feb 21 12:11 | -41  | RDR-07 |
+| Henry Brooks  | Meeting Room 3 | 3          | 5              | Feb 21 12:10 | -47  | RDR-07 |
+| Karen Adams   | Open Office B  | 2          | 3              | Feb 21 12:08 | -67  | RDR-04 |
+| Karen Adams   | Meeting Room 3 | 3          | 4              | Feb 21 12:04 | -60  | RDR-07 |
+| Karen Adams   | Meeting Room 3 | 3          | 5              | Feb 21 12:02 | -71  | RDR-07 |
+| Alice Chen    | Cafeteria      | 1          | 3              | Feb 21 12:01 | -67  | RDR-11 |
+| Jack Thompson | Lobby          | 1          | 0              | Feb 21 12:01 | -43  | RDR-01 |
+| Karen Adams   | Meeting Room 3 | 3          | 4              | Feb 21 12:00 | -52  | RDR-07 |
+| Iris Johnson  | Meeting Room 2 | 2          | 3              | Feb 21 11:59 | -56  | RDR-06 |
+| Iris Johnson  | Meeting Room 2 | 2          | 1              | Feb 21 11:58 | -48  | RDR-06 |
+| Bob Martinez  | Meeting Room 3 | 3          | 5              | Feb 21 11:57 | -41  | RDR-07 |
+| Grace Lee     | Open Office A  | 2          | 3              | Feb 21 11:57 | -48  | RDR-03 |
+| AED-Unit-1    | Open Office A  | 2          | 3              | Feb 21 11:56 | -60  | RDR-03 |
+| Karen Adams   | Meeting Room 3 | 3          | 5              | Feb 21 11:56 | -40  | RDR-07 |
+| AED-Unit-1    | Open Office A  | 2          | 3              | Feb 21 11:55 | -50  | RDR-03 |
+| Grace Lee     | Open Office A  | 2          | 1              | Feb 21 11:55 | -74  | RDR-03 |
+| Bob Martinez  | Meeting Room 3 | 3          | 2              | Feb 21 11:54 | -56  | RDR-07 |
+| Leo Scott     | Open Office A  | 2          | 1              | Feb 21 11:53 | -67  | RDR-03 |
+| Leo Scott     | Meeting Room 2 | 2          | 1              | Feb 21 11:50 | -66  | RDR-06 |
+| Karen Adams   | Reception      | 1          | 2              | Feb 21 11:47 | -56  | RDR-02 |
+| Laptop-Cart-1 | Meeting Room 3 | 3          | 5              | Feb 21 11:46 | -50  | RDR-07 |
+| Alice Chen    | Lobby          | 1          | 3              | Feb 21 11:45 | -64  | RDR-01 |
+| Henry Brooks  | Reception      | 1          | 2              | Feb 21 11:43 | -61  | RDR-02 |
+| Laptop-Cart-1 | Meeting Room 3 | 3          | 5              | Feb 21 11:42 | -41  | RDR-07 |
+| Iris Johnson  | Meeting Room 2 | 2          | 1              | Feb 21 11:41 | -75  | RDR-06 |
+| Carol White   | Cafeteria      | 1          | 2              | Feb 21 11:38 | -73  | RDR-11 |
+| Karen Adams   | Reception      | 1          | 2              | Feb 21 11:38 | -69  | RDR-02 |
+| Bob Martinez  | Meeting Room 3 | 3          | 5              | Feb 21 11:35 | -66  | RDR-07 |
+| Eva Patel     | Cafeteria      | 1          | 2              | Feb 21 11:35 | -72  | RDR-11 |
+| Camera-Kit-1  | Meeting Room 1 | 2          | 3              | Feb 21 11:35 | -66  | RDR-05 |
+| Leo Scott     | Meeting Room 2 | 2          | 1              | Feb 21 11:33 | -44  | RDR-06 |
+| Henry Brooks  | Reception      | 1          | 2              | Feb 21 11:33 | -75  | RDR-02 |
+| Alice Chen    | Lobby          | 1          | 3              | Feb 21 11:28 | -41  | RDR-01 |
+| David Kim     | Reception      | 1          | 0              | Feb 21 11:27 | -62  | RDR-02 |
+| Bob Martinez  | Meeting Room 3 | 3          | 2              | Feb 21 11:21 | -49  | RDR-07 |
+| Laptop-Cart-1 | Open Office A  | 2          | 4              | Feb 21 11:21 | -52  | RDR-03 |
+| Grace Lee     | Open Office B  | 2          | 1              | Feb 21 11:20 | -49  | RDR-04 |
+| Camera-Kit-1  | Meeting Room 1 | 2          | 1              | Feb 21 11:19 | -51  | RDR-05 |
+| Bob Martinez  | Meeting Room 3 | 3          | 4              | Feb 21 11:17 | -50  | RDR-07 |
+| Karen Adams   | Reception      | 1          | 3              | Feb 21 11:15 | -60  | RDR-02 |
+| Henry Brooks  | Open Office A  | 2          | 1              | Feb 21 11:15 | -66  | RDR-03 |
+| Carol White   | Cafeteria      | 1          | 2              | Feb 21 11:15 | -70  | RDR-11 |
+| Jack Thompson | Open Office A  | 2          | 4              | Feb 21 11:13 | -52  | RDR-03 |
+| Camera-Kit-1  | Meeting Room 1 | 2          | 3              | Feb 21 11:12 | -47  | RDR-05 |
+| Carol White   | Cafeteria      | 1          | 3              | Feb 21 11:12 | -73  | RDR-11 |
+| Frank Nguyen  | Lobby          | 1          | 2              | Feb 21 11:09 | -62  | RDR-01 |
+| Leo Scott     | Meeting Room 2 | 2          | 3              | Feb 21 11:06 | -69  | RDR-06 |
+| Frank Nguyen  | Lobby          | 1          | 0              | Feb 21 11:06 | -70  | RDR-01 |
+| Jack Thompson | Open Office A  | 2          | 3              | Feb 21 11:06 | -57  | RDR-03 |
+| Henry Brooks  | Open Office A  | 2          | 1              | Feb 21 11:04 | -45  | RDR-03 |
+| Grace Lee     | Open Office B  | 2          | 4              | Feb 21 11:04 | -46  | RDR-04 |
+| Karen Adams   | Reception      | 1          | 2              | Feb 21 11:02 | -50  | RDR-02 |
+| Laptop-Cart-1 | Open Office A  | 2          | 4              | Feb 21 10:59 | -53  | RDR-03 |
+| Laptop-Cart-1 | Open Office A  | 2          | 4              | Feb 21 10:58 | -48  | RDR-03 |
+| Henry Brooks  | Open Office A  | 2          | 3              | Feb 21 10:58 | -44  | RDR-03 |
+| David Kim     | Meeting Room 1 | 2          | 1              | Feb 21 10:56 | -72  | RDR-05 |
+| Laptop-Cart-1 | Open Office A  | 2          | 3              | Feb 21 10:56 | -53  | RDR-03 |
+| Grace Lee     | Open Office B  | 2          | 4              | Feb 21 10:55 | -49  | RDR-04 |
+| Jack Thompson | Open Office A  | 2          | 3              | Feb 21 10:54 | -48  | RDR-03 |
+| Bob Martinez  | Meeting Room 1 | 2          | 4              | Feb 21 10:52 | -69  | RDR-05 |
+| Leo Scott     | Meeting Room 2 | 2          | 3              | Feb 21 10:50 | -44  | RDR-06 |
+| Camera-Kit-1  | Meeting Room 1 | 2          | 3              | Feb 21 10:49 | -50  | RDR-05 |
+| AED-Unit-1    | Meeting Room 1 | 2          | 3              | Feb 21 10:49 | -75  | RDR-05 |
+| Alice Chen    | Lobby          | 1          | 2              | Feb 21 10:47 | -53  | RDR-01 |
+| Bob Martinez  | Meeting Room 1 | 2          | 3              | Feb 21 10:44 | -55  | RDR-05 |
+| Eva Patel     | Open Office B  | 2          | 4              | Feb 21 10:44 | -40  | RDR-04 |
+| Laptop-Cart-1 | Open Office A  | 2          | 3              | Feb 21 10:43 | -65  | RDR-03 |
+| Camera-Kit-1  | Meeting Room 1 | 2          | 1              | Feb 21 10:42 | -50  | RDR-05 |
+| Iris Johnson  | Open Office A  | 2          | 1              | Feb 21 10:41 | -51  | RDR-03 |
+| Alice Chen    | Lobby          | 1          | 2              | Feb 21 10:38 | -60  | RDR-01 |
+| Leo Scott     | Meeting Room 2 | 2          | 4              | Feb 21 10:38 | -64  | RDR-06 |
+| Iris Johnson  | Open Office A  | 2          | 1              | Feb 21 10:38 | -43  | RDR-03 |
+| Camera-Kit-1  | Meeting Room 1 | 2          | 3              | Feb 21 10:37 | -75  | RDR-05 |
+| Karen Adams   | Meeting Room 2 | 2          | 4              | Feb 21 10:36 | -51  | RDR-06 |
+| Laptop-Cart-1 | Open Office A  | 2          | 4              | Feb 21 10:34 | -44  | RDR-03 |
+| David Kim     | Meeting Room 1 | 2          | 3              | Feb 21 10:34 | -68  | RDR-05 |
+| Jack Thompson | Open Office A  | 2          | 1              | Feb 21 10:33 | -64  | RDR-03 |
+| David Kim     | Meeting Room 1 | 2          | 4              | Feb 21 10:31 | -73  | RDR-05 |
+| Iris Johnson  | Open Office A  | 2          | 1              | Feb 21 10:31 | -66  | RDR-03 |
+| Grace Lee     | Open Office B  | 2          | 1              | Feb 21 10:31 | -73  | RDR-04 |
+| AED-Unit-1    | Meeting Room 1 | 2          | 3              | Feb 21 10:27 | -61  | RDR-05 |
+| Laptop-Cart-1 | Open Office A  | 2          | 1              | Feb 21 10:26 | -70  | RDR-03 |
+| Eva Patel     | Open Office B  | 2          | 4              | Feb 21 10:25 | -64  | RDR-04 |
+| Frank Nguyen  | Lobby          | 1          | 3              | Feb 21 10:25 | -46  | RDR-01 |
+| Eva Patel     | Open Office B  | 2          | 4              | Feb 21 10:23 | -63  | RDR-04 |
+| AED-Unit-1    | Meeting Room 2 | 2          | 1              | Feb 21 10:23 | -44  | RDR-06 |
+| Iris Johnson  | Open Office A  | 2          | 1              | Feb 21 10:22 | -58  | RDR-03 |
+| Eva Patel     | Open Office B  | 2          | 1              | Feb 21 10:18 | -48  | RDR-04 |
+| Eva Patel     | Open Office B  | 2          | 1              | Feb 21 10:17 | -57  | RDR-04 |
+| David Kim     | Lobby          | 1          | 2              | Feb 21 10:15 | -60  | RDR-01 |
+| Carol White   | Open Office B  | 2          | 4              | Feb 21 10:09 | -64  | RDR-04 |
+| David Kim     | Lobby          | 1          | 3              | Feb 21 10:08 | -61  | RDR-01 |
+| Eva Patel     | Open Office B  | 2          | 3              | Feb 21 10:08 | -75  | RDR-04 |
+| Bob Martinez  | Meeting Room 2 | 2          | 1              | Feb 21 10:07 | -40  | RDR-06 |
+| AED-Unit-1    | Meeting Room 2 | 2          | 4              | Feb 21 10:06 | -64  | RDR-06 |
+| Leo Scott     | Open Office A  | 2          | 4              | Feb 21 10:05 | -40  | RDR-03 |
+| Leo Scott     | Open Office A  | 2          | 3              | Feb 21 10:01 | -59  | RDR-03 |
++---------------+----------------+------------+----------------+--------------+------+--------+
+
+
+==============================================================
+Q: Show low RSSI pings
+
+────────────────────────────────────────────────────────────
+📝 SQL:
+    SELECT e.name, z.name AS zone, p.ts, p.rssi, p.reader_id
+    FROM pings p
+    JOIN entities e ON e.entity_id = p.entity_id
+    JOIN zones z ON z.zone_id = p.zone_id
+    WHERE p.rssi < -85
+    ORDER BY p.rssi ASC
+    LIMIT 100;
+
+────────────────────────────────────────────────────────────
+💬 Answer:
+⚠️  Found 30 low-signal ping(s):
+
++--------------+-----------------+--------------+------------+--------+
+| Person       | Zone            | Timestamp    | RSSI (dBm) | Reader |
++--------------+-----------------+--------------+------------+--------+
+| David Kim    | Server Room     | Feb 21 02:54 | -99        | RDR-09 |
+| Camera-Kit-1 | Warehouse A     | Feb 21 11:16 | -99        | RDR-10 |
+| Iris Johnson | Open Office A   | Feb 20 19:51 | -99        | RDR-03 |
+| Leo Scott    | Server Room     | Feb 20 20:55 | -98        | RDR-09 |
+| Alice Chen   | Meeting Room 1  | Feb 21 09:15 | -98        | RDR-05 |
+| David Kim    | Lobby           | Feb 21 03:36 | -97        | RDR-01 |
+| Karen Adams  | Lobby           | Feb 21 07:18 | -97        | RDR-01 |
+| Carol White  | Reception       | Feb 20 14:38 | -97        | RDR-02 |
+| Alice Chen   | Server Room     | Feb 20 23:18 | -97        | RDR-09 |
+| Frank Nguyen | Open Office B   | Feb 20 16:26 | -96        | RDR-04 |
+| Bob Martinez | Lobby           | Feb 21 07:38 | -96        | RDR-01 |
+| Carol White  | Meeting Room 2  | Feb 21 03:56 | -96        | RDR-06 |
+| Grace Lee    | Cafeteria       | Feb 21 08:26 | -96        | RDR-11 |
+| David Kim    | Meeting Room 1  | Feb 20 18:03 | -95        | RDR-05 |
+| Karen Adams  | Meeting Room 1  | Feb 20 21:40 | -95        | RDR-05 |
+| Bob Martinez | Server Room     | Feb 21 08:52 | -95        | RDR-09 |
+| Camera-Kit-1 | Meeting Room 3  | Feb 20 22:06 | -94        | RDR-07 |
+| Karen Adams  | Reception       | Feb 21 02:16 | -94        | RDR-02 |
+| Henry Brooks | Warehouse A     | Feb 20 22:07 | -94        | RDR-10 |
+| Karen Adams  | Open Office A   | Feb 20 13:24 | -94        | RDR-03 |
+| Alice Chen   | Reception       | Feb 21 09:38 | -94        | RDR-02 |
+| Karen Adams  | Open Office A   | Feb 20 23:24 | -93        | RDR-03 |
+| Camera-Kit-1 | Server Room     | Feb 20 20:22 | -93        | RDR-09 |
+| Iris Johnson | Gym             | Feb 20 18:30 | -92        | RDR-12 |
+| Leo Scott    | Lobby           | Feb 20 17:23 | -91        | RDR-01 |
+| David Kim    | Meeting Room 3  | Feb 20 22:03 | -91        | RDR-07 |
+| Karen Adams  | Gym             | Feb 21 07:46 | -91        | RDR-12 |
+| Leo Scott    | Executive Suite | Feb 21 00:08 | -91        | RDR-08 |
+| Bob Martinez | Open Office A   | Feb 21 01:53 | -90        | RDR-03 |
+| Iris Johnson | Cafeteria       | Feb 21 04:45 | -90        | RDR-11 |
++--------------+-----------------+--------------+------------+--------+
+
+
+==============================================================
+Q: When was Karen Adams last seen?
+
+────────────────────────────────────────────────────────────
+📝 SQL:
+    SELECT e.name, z.name AS last_zone, z.floor,
+           p.ts AS last_seen_at, p.rssi
+    FROM pings p
+    JOIN entities e ON e.entity_id = p.entity_id
+    JOIN zones z ON z.zone_id = p.zone_id
+    WHERE e.name = 'Karen Adams'
+      AND p.ts = (
+          SELECT MAX(p2.ts) FROM pings p2
+          JOIN entities e2 ON e2.entity_id = p2.entity_id
+          WHERE e2.name = 'Karen Adams'
+      )
+    ORDER BY p.ts DESC
+    LIMIT 1;
+
+────────────────────────────────────────────────────────────
+💬 Answer:
+📍 Karen Adams was last seen in **Open Office B** (Floor 2) at Feb 21 12:16 (RSSI: -61 dBm).
+
+
+==============================================================
+Q: Who was in Open Office B in the last 2 hours?
+
+────────────────────────────────────────────────────────────
+📝 SQL:
+    SELECT DISTINCT e.name, e.department, z.name AS zone, ze.entered_at, ze.exited_at
+    FROM zone_events ze
+    JOIN entities e ON e.entity_id = ze.entity_id
+    JOIN zones z ON z.zone_id = ze.zone_id
+    WHERE e.entity_type = 'person'
+      AND z.name = 'Open Office B'
+      AND ze.entered_at BETWEEN '2026-02-21 10:18:04' AND '2026-02-21 12:18:04'
+    ORDER BY ze.entered_at DESC;
+
+────────────────────────────────────────────────────────────
+💬 Answer:
+👥 Found 3 unique person(s) in 3 event record(s):
+Carol White, Grace Lee, Karen Adams
+
++-------------+-------------+---------------+--------------+--------+
+| Name        | Department  | Zone          | Entered      | Exited |
++-------------+-------------+---------------+--------------+--------+
+| Carol White | Engineering | Open Office B | Feb 21 12:15 | —      |
+| Grace Lee   | Sales       | Open Office B | Feb 21 12:08 | —      |
+| Karen Adams | Engineering | Open Office B | Feb 21 12:06 | —      |
++-------------+-------------+---------------+--------------+--------+
+
+
+==============================================================
+Q: What is the traffic in the cafeteria today?
+
+────────────────────────────────────────────────────────────
+📝 SQL:
+    SELECT z.name AS zone, z.floor,
+           COUNT(DISTINCT ze.entity_id) AS unique_visitors,
+           COUNT(*) AS total_visits,
+           ROUND(AVG(COALESCE(ze.dwell_secs,0))/60.0,1) AS avg_dwell_minutes
+    FROM zone_events ze
+    JOIN zones z ON z.zone_id = ze.zone_id
+    WHERE 1=1 AND z.name = 'Cafeteria' AND ze.entered_at BETWEEN '2026-02-21 00:00:00' AND '2026-02-21 12:18:04'
+    GROUP BY z.name, z.floor
+    ORDER BY unique_visitors DESC;
+
+────────────────────────────────────────────────────────────
+💬 Answer:
+📊 Zone traffic (1 zone(s) with data).
+Busiest: **Cafeteria** (Floor 1) with 7 unique visitor(s).
+
++-----------+-------+-----------------+--------------+-----------+
+| Zone      | Floor | Unique Visitors | Total Visits | Avg Dwell |
++-----------+-------+-----------------+--------------+-----------+
+| Cafeteria | 1     | 7               | 10           | 26.5 min  |
++-----------+-------+-----------------+--------------+-----------+
+
+
+==============================================================
+Q: How many people are in the building right now?
+
+────────────────────────────────────────────────────────────
+📝 SQL:
+    SELECT z.name AS zone, z.floor,
+           COUNT(DISTINCT ze.entity_id) AS unique_visitors,
+           COUNT(*) AS total_visits,
+           ROUND(AVG(COALESCE(ze.dwell_secs,0))/60.0,1) AS avg_dwell_minutes
+    FROM zone_events ze
+    JOIN zones z ON z.zone_id = ze.zone_id
+    WHERE 1=1  
+    GROUP BY z.name, z.floor
+    ORDER BY unique_visitors DESC;
+
+────────────────────────────────────────────────────────────
+💬 Answer:
+📊 Zone traffic (11 zone(s) with data).
+Busiest: **Lobby** (Floor 1) with 15 unique visitor(s).
+
++----------------+-------+-----------------+--------------+-----------+
+| Zone           | Floor | Unique Visitors | Total Visits | Avg Dwell |
++----------------+-------+-----------------+--------------+-----------+
+| Lobby          | 1     | 15              | 51           | 48.0 min  |
+| Meeting Room 1 | 2     | 15              | 44           | 50.8 min  |
+| Meeting Room 2 | 2     | 15              | 45           | 37.3 min  |
+| Meeting Room 3 | 3     | 15              | 49           | 38.4 min  |
+| Open Office A  | 2     | 15              | 43           | 51.5 min  |
+| Reception      | 1     | 15              | 53           | 45.9 min  |
+| Cafeteria      | 1     | 14              | 44           | 43.3 min  |
+| Open Office B  | 2     | 14              | 55           | 49.8 min  |
+| Server Room    | 3     | 7               | 8            | 16.1 min  |
+| Warehouse A    | 1     | 6               | 6            | 14.3 min  |
+| Gym            | 4     | 5               | 6            | 12.7 min  |
++----------------+-------+-----------------+--------------+-----------+
+
+
